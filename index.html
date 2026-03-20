@@ -1,0 +1,2354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Binary/Hex/ASCII Interactive Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-primary: #0a0e17;
+        --bg-secondary: #111827;
+        --bg-card: #1a2234;
+        --bg-elevated: #232d42;
+        --fg-primary: #f1f5f9;
+        --fg-secondary: #94a3b8;
+        --fg-muted: #64748b;
+        --accent-cyan: #22d3ee;
+        --accent-cyan-dim: #0891b2;
+        --accent-amber: #fbbf24;
+        --accent-green: #34d399;
+        --accent-red: #f87171;
+        --border: #2d3a52;
+        --bit-on: #22d3ee;
+        --bit-off: #1e293b;
+        --carry: #fbbf24;
+        --overflow: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: var(--bg-primary);
+        color: var(--fg-primary);
+        min-height: 100vh;
+      }
+
+      .font-mono {
+        font-family: "Space Mono", monospace;
+      }
+
+      .bg-grid {
+        background-image:
+          linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+        background-size: 32px 32px;
+      }
+
+      .bg-glow {
+        position: relative;
+      }
+      .bg-glow::before {
+        content: "";
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background:
+          radial-gradient(
+            ellipse at 30% 20%,
+            rgba(34, 211, 238, 0.08) 0%,
+            transparent 50%
+          ),
+          radial-gradient(
+            ellipse at 70% 80%,
+            rgba(251, 191, 36, 0.05) 0%,
+            transparent 50%
+          );
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .bit-box {
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+        user-select: none;
+      }
+      .bit-box:hover {
+        transform: scale(1.05);
+      }
+      .bit-box:active {
+        transform: scale(0.95);
+      }
+      .bit-box:focus {
+        outline: 2px solid var(--accent-amber);
+        outline-offset: 2px;
+      }
+
+      .bit-on {
+        background: linear-gradient(
+          135deg,
+          var(--accent-cyan) 0%,
+          var(--accent-cyan-dim) 100%
+        );
+        color: var(--bg-primary);
+        box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+      }
+      .bit-off {
+        background: var(--bit-off);
+        color: var(--fg-muted);
+        border: 1px solid var(--border);
+      }
+
+      .tab-active {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--accent-cyan);
+        color: var(--accent-cyan);
+      }
+
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+
+      .input-field {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        color: var(--fg-primary);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        transition: all 0.2s;
+      }
+      .input-field:focus {
+        outline: none;
+        border-color: var(--accent-cyan);
+        box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2);
+      }
+
+      .btn-primary {
+        background: linear-gradient(
+          135deg,
+          var(--accent-cyan) 0%,
+          var(--accent-cyan-dim) 100%
+        );
+        color: var(--bg-primary);
+        font-weight: 600;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        transition: all 0.2s;
+        border: none;
+        cursor: pointer;
+      }
+      .btn-primary:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(34, 211, 238, 0.3);
+      }
+      .btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-secondary {
+        background: var(--bg-elevated);
+        color: var(--fg-primary);
+        font-weight: 500;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        transition: all 0.2s;
+        border: 1px solid var(--border);
+        cursor: pointer;
+      }
+      .btn-secondary:hover {
+        background: var(--bg-card);
+        border-color: var(--accent-cyan);
+      }
+
+      .pixel-cell {
+        transition: all 0.1s;
+        cursor: pointer;
+      }
+      .pixel-cell:hover {
+        opacity: 0.8;
+      }
+
+      .ascii-cell {
+        transition: all 0.15s;
+        cursor: pointer;
+      }
+      .ascii-cell:hover {
+        background: var(--bg-elevated);
+      }
+      .ascii-cell.selected {
+        background: rgba(34, 211, 238, 0.2);
+        border-color: var(--accent-cyan);
+      }
+
+      .carry-animation {
+        animation: carryPulse 0.3s ease-out;
+      }
+      @keyframes carryPulse {
+        0% {
+          transform: scale(0.8);
+          opacity: 0;
+        }
+        50% {
+          transform: scale(1.1);
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      .overflow-pulse {
+        animation: overflowPulse 1s ease-in-out infinite;
+      }
+      @keyframes overflowPulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      .stagger-in > * {
+        opacity: 0;
+        transform: translateY(10px);
+        animation: staggerFadeIn 0.4s ease-out forwards;
+      }
+      .stagger-in > *:nth-child(1) {
+        animation-delay: 0ms;
+      }
+      .stagger-in > *:nth-child(2) {
+        animation-delay: 50ms;
+      }
+      .stagger-in > *:nth-child(3) {
+        animation-delay: 100ms;
+      }
+      .stagger-in > *:nth-child(4) {
+        animation-delay: 150ms;
+      }
+      .stagger-in > *:nth-child(5) {
+        animation-delay: 200ms;
+      }
+      .stagger-in > *:nth-child(6) {
+        animation-delay: 250ms;
+      }
+      .stagger-in > *:nth-child(7) {
+        animation-delay: 300ms;
+      }
+      .stagger-in > *:nth-child(8) {
+        animation-delay: 350ms;
+      }
+
+      @keyframes staggerFadeIn {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .success-animation {
+        animation: successBounce 0.5s ease-out;
+      }
+      @keyframes successBounce {
+        0% {
+          transform: scale(1);
+        }
+        30% {
+          transform: scale(1.1);
+        }
+        50% {
+          transform: scale(0.95);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      .modal-backdrop {
+        background: rgba(10, 14, 23, 0.8);
+        backdrop-filter: blur(4px);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      .scrollbar-thin::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .scrollbar-thin::-webkit-scrollbar-track {
+        background: var(--bg-secondary);
+      }
+      .scrollbar-thin::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+      }
+      .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+        background: var(--fg-muted);
+      }
+
+      .highlight-bit {
+        position: relative;
+        z-index: 10;
+        box-shadow: 0 0 0 2px var(--accent-amber);
+      }
+    </style>
+  </head>
+  <body class="bg-grid">
+    <div class="bg-glow min-h-screen relative">
+      <!-- Header -->
+      <header
+        class="sticky top-0 z-50 border-b border-[var(--border)] backdrop-blur-md"
+        style="background: rgba(10, 14, 23, 0.9)"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6">
+          <div class="flex items-center justify-between h-14">
+            <div class="flex items-center gap-3">
+              <div
+                class="w-8 h-8 rounded-lg flex items-center justify-center"
+                style="
+                  background: linear-gradient(
+                    135deg,
+                    var(--accent-cyan) 0%,
+                    var(--accent-cyan-dim) 100%
+                  );
+                "
+              >
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  style="color: var(--bg-primary)"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
+                  />
+                </svg>
+              </div>
+              <div>
+                <h1
+                  class="font-mono text-sm sm:text-base font-bold"
+                  style="color: var(--fg-primary)"
+                >
+                  Binary Converter
+                </h1>
+                <p
+                  class="text-xs hidden sm:block"
+                  style="color: var(--fg-muted)"
+                >
+                  Edexcel iLower Secondary Computing
+                </p>
+              </div>
+            </div>
+
+            <!-- Tabs -->
+            <nav
+              class="flex gap-1 overflow-x-auto scrollbar-thin"
+              role="tablist"
+            >
+              <button
+                class="tab-btn px-3 py-2 text-xs sm:text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors tab-active"
+                data-tab="converter"
+                role="tab"
+                aria-selected="true"
+              >
+                Converter
+              </button>
+              <button
+                class="tab-btn px-3 py-2 text-xs sm:text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors"
+                data-tab="adder"
+                role="tab"
+                aria-selected="false"
+                style="color: var(--fg-muted)"
+              >
+                Adder
+              </button>
+              <button
+                class="tab-btn px-3 py-2 text-xs sm:text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors"
+                data-tab="ascii"
+                role="tab"
+                aria-selected="false"
+                style="color: var(--fg-muted)"
+              >
+                ASCII
+              </button>
+              <button
+                class="tab-btn px-3 py-2 text-xs sm:text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors"
+                data-tab="pixels"
+                role="tab"
+                aria-selected="false"
+                style="color: var(--fg-muted)"
+              >
+                Pixels
+              </button>
+              <button
+                class="tab-btn px-3 py-2 text-xs sm:text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors"
+                data-tab="challenges"
+                role="tab"
+                aria-selected="false"
+                style="color: var(--fg-muted)"
+              >
+                Challenges
+              </button>
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 relative z-10">
+        <!-- Converter Tab -->
+        <section id="tab-converter" class="tab-content">
+          <div class="grid lg:grid-cols-2 gap-6">
+            <!-- Bit Display -->
+            <div class="card p-6">
+              <div class="flex justify-between items-center mb-4">
+                <h2
+                  class="font-mono text-lg font-bold"
+                  style="color: var(--accent-cyan)"
+                >
+                  8-Bit Binary
+                </h2>
+                <button
+                  class="btn-secondary text-xs"
+                  onclick="showLearnModal()"
+                >
+                  Why Binary?
+                </button>
+              </div>
+
+              <!-- Place Values -->
+              <div
+                class="flex justify-center gap-1 sm:gap-2 mb-2 stagger-in"
+                id="place-values"
+              ></div>
+              <!-- Bits -->
+              <div
+                class="flex justify-center gap-1 sm:gap-2 mb-6 stagger-in"
+                id="bit-display"
+              ></div>
+
+              <!-- Conversion Result -->
+              <div class="space-y-3">
+                <div
+                  class="flex items-center justify-between p-3 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                >
+                  <span
+                    class="text-sm font-medium"
+                    style="color: var(--fg-muted)"
+                    >Denary</span
+                  >
+                  <span
+                    class="font-mono text-xl font-bold"
+                    style="color: var(--fg-primary)"
+                    id="denary-display"
+                    >0</span
+                  >
+                </div>
+                <div
+                  class="flex items-center justify-between p-3 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                >
+                  <span
+                    class="text-sm font-medium"
+                    style="color: var(--fg-muted)"
+                    >Hexadecimal</span
+                  >
+                  <span
+                    class="font-mono text-xl font-bold"
+                    style="color: var(--accent-amber)"
+                    id="hex-display"
+                    >00</span
+                  >
+                </div>
+                <div
+                  class="flex items-center justify-between p-3 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                >
+                  <span
+                    class="text-sm font-medium"
+                    style="color: var(--fg-muted)"
+                    >ASCII</span
+                  >
+                  <span
+                    class="font-mono text-xl font-bold"
+                    id="ascii-display"
+                    style="color: var(--accent-green)"
+                    >NUL</span
+                  >
+                </div>
+                <div
+                  class="flex items-center justify-between p-3 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                >
+                  <span
+                    class="text-sm font-medium"
+                    style="color: var(--fg-muted)"
+                    >Unicode</span
+                  >
+                  <span
+                    class="font-mono text-xl font-bold"
+                    id="unicode-display"
+                    style="color: var(--fg-secondary)"
+                    >U+0000</span
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- Input Panel -->
+            <div class="card p-6">
+              <h2
+                class="font-mono text-lg font-bold mb-4"
+                style="color: var(--accent-cyan)"
+              >
+                Input Conversion
+              </h2>
+              <div class="space-y-4">
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Denary (0-255)</label
+                  >
+                  <input
+                    type="number"
+                    id="input-denary"
+                    class="input-field w-full font-mono"
+                    min="0"
+                    max="255"
+                    value="0"
+                    placeholder="Enter denary number"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Binary (8 bits)</label
+                  >
+                  <input
+                    type="text"
+                    id="input-binary"
+                    class="input-field w-full font-mono"
+                    maxlength="8"
+                    placeholder="e.g., 01101001"
+                    pattern="[01]{8}"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Hexadecimal (00-FF)</label
+                  >
+                  <input
+                    type="text"
+                    id="input-hex"
+                    class="input-field w-full font-mono"
+                    maxlength="2"
+                    placeholder="e.g., 69"
+                    pattern="[0-9A-Fa-f]{1,2}"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Character (ASCII/Unicode)</label
+                  >
+                  <input
+                    type="text"
+                    id="input-ascii"
+                    class="input-field w-full font-mono"
+                    maxlength="1"
+                    placeholder="Enter a character"
+                  />
+                </div>
+              </div>
+
+              <!-- Quick Actions -->
+              <div class="mt-6 flex flex-wrap gap-2">
+                <button class="btn-secondary text-sm" onclick="setAllBits(0)">
+                  Clear All
+                </button>
+                <button class="btn-secondary text-sm" onclick="setAllBits(1)">
+                  Set All
+                </button>
+                <button class="btn-secondary text-sm" onclick="randomBits()">
+                  Random
+                </button>
+                <button class="btn-primary text-sm" onclick="copyToClipboard()">
+                  Copy Binary
+                </button>
+              </div>
+
+              <!-- Overflow Demo -->
+              <div
+                class="mt-6 p-4 rounded-lg"
+                style="
+                  background: var(--bg-secondary);
+                  border-left: 3px solid var(--accent-amber);
+                "
+              >
+                <h3
+                  class="font-semibold text-sm mb-2"
+                  style="color: var(--fg-primary)"
+                >
+                  Overflow Demo
+                </h3>
+                <p class="text-xs mb-3" style="color: var(--fg-muted)">
+                  What happens if you add 1 to 255? Click below to see.
+                </p>
+                <button
+                  class="btn-secondary text-xs w-full"
+                  onclick="demonstrateOverflow()"
+                >
+                  Set 255, then try adding 1
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Adder Tab -->
+        <section id="tab-adder" class="tab-content hidden">
+          <div class="card p-6">
+            <div class="flex justify-between items-center mb-6">
+              <h2
+                class="font-mono text-lg font-bold"
+                style="color: var(--accent-cyan)"
+              >
+                Binary Addition with Carry
+              </h2>
+              <div class="flex gap-2">
+                <button class="btn-secondary text-xs" onclick="resetAdder()">
+                  Reset
+                </button>
+                <button
+                  id="step-mode-btn"
+                  class="btn-primary text-xs"
+                  onclick="toggleStepMode()"
+                >
+                  Enable Step Mode
+                </button>
+              </div>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+              <!-- Adder Display -->
+              <div class="space-y-4">
+                <!-- Operand 1 -->
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Operand A</label
+                  >
+                  <div
+                    class="flex justify-center gap-1"
+                    id="adder-bits-a"
+                  ></div>
+                  <div class="text-center mt-1">
+                    <span
+                      class="font-mono text-sm"
+                      style="color: var(--fg-muted)"
+                      >= <span id="adder-denary-a">0</span></span
+                    >
+                  </div>
+                </div>
+
+                <!-- Operand 2 -->
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Operand B</label
+                  >
+                  <div
+                    class="flex justify-center gap-1"
+                    id="adder-bits-b"
+                  ></div>
+                  <div class="text-center mt-1">
+                    <span
+                      class="font-mono text-sm"
+                      style="color: var(--fg-muted)"
+                      >= <span id="adder-denary-b">0</span></span
+                    >
+                  </div>
+                </div>
+
+                <!-- Carry Row -->
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--accent-amber)"
+                    >Carry</label
+                  >
+                  <div class="flex justify-center gap-1" id="adder-carry"></div>
+                </div>
+
+                <!-- Divider -->
+                <div
+                  class="border-t-2"
+                  style="border-color: var(--border)"
+                ></div>
+
+                <!-- Result -->
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--accent-green)"
+                    >Result</label
+                  >
+                  <div
+                    class="flex justify-center gap-1"
+                    id="adder-result"
+                  ></div>
+                  <div class="text-center mt-1">
+                    <span
+                      class="font-mono text-sm"
+                      style="color: var(--fg-muted)"
+                      >= <span id="adder-denary-result">0</span></span
+                    >
+                  </div>
+                </div>
+
+                <!-- Overflow Warning -->
+                <div
+                  id="overflow-warning"
+                  class="hidden p-4 rounded-lg overflow-pulse"
+                  style="
+                    background: rgba(239, 68, 68, 0.2);
+                    border: 1px solid var(--overflow);
+                  "
+                >
+                  <div class="flex items-center gap-2">
+                    <svg
+                      class="w-5 h-5"
+                      style="color: var(--overflow)"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                      />
+                    </svg>
+                    <span class="font-semibold" style="color: var(--overflow)"
+                      >Overflow Detected!</span
+                    >
+                  </div>
+                  <p class="text-sm mt-2" style="color: var(--fg-secondary)">
+                    The result exceeds 255 (8-bit limit). The 9th bit is lost.
+                  </p>
+                </div>
+
+                <!-- Step Explanation -->
+                <div
+                  id="step-explanation"
+                  class="hidden p-4 rounded-lg"
+                  style="
+                    background: var(--bg-secondary);
+                    border: 1px solid var(--accent-cyan);
+                  "
+                >
+                  <div class="font-mono text-sm" id="step-text">
+                    Ready to step through...
+                  </div>
+                </div>
+              </div>
+
+              <!-- Controls & Info -->
+              <div class="space-y-4">
+                <div
+                  class="p-4 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                >
+                  <h3
+                    class="font-semibold text-sm mb-3"
+                    style="color: var(--fg-primary)"
+                  >
+                    Binary Addition Rules
+                  </h3>
+                  <div class="space-y-2 font-mono text-sm">
+                    <div class="flex items-center gap-2">
+                      <span style="color: var(--fg-muted)">0 + 0 =</span
+                      ><span style="color: var(--accent-green)">0</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span style="color: var(--fg-muted)">0 + 1 =</span
+                      ><span style="color: var(--accent-green)">1</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span style="color: var(--fg-muted)">1 + 0 =</span
+                      ><span style="color: var(--accent-green)">1</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span style="color: var(--fg-muted)">1 + 1 =</span
+                      ><span style="color: var(--accent-green)">10</span
+                      ><span class="text-xs" style="color: var(--accent-amber)"
+                        >(0 with carry 1)</span
+                      >
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span style="color: var(--fg-muted)">1 + 1 + 1 =</span
+                      ><span style="color: var(--accent-green)">11</span
+                      ><span class="text-xs" style="color: var(--accent-amber)"
+                        >(1 with carry 1)</span
+                      >
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Presets -->
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Try These</label
+                  >
+                  <div class="grid grid-cols-2 gap-2">
+                    <button
+                      class="btn-secondary text-xs"
+                      onclick="setAdderPreset(45, 67)"
+                    >
+                      45 + 67
+                    </button>
+                    <button
+                      class="btn-secondary text-xs"
+                      onclick="setAdderPreset(128, 128)"
+                    >
+                      128 + 128
+                    </button>
+                    <button
+                      class="btn-secondary text-xs"
+                      onclick="setAdderPreset(200, 100)"
+                    >
+                      200 + 100
+                    </button>
+                    <button
+                      class="btn-secondary text-xs"
+                      onclick="setAdderPreset(255, 1)"
+                    >
+                      255 + 1
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  id="step-action-btn"
+                  class="btn-primary w-full hidden"
+                  onclick="performNextStep()"
+                >
+                  Next Step
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ASCII Tab -->
+        <section id="tab-ascii" class="tab-content hidden">
+          <div class="grid lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 card p-4">
+              <div class="flex items-center justify-between mb-4">
+                <h2
+                  class="font-mono text-lg font-bold"
+                  style="color: var(--accent-cyan)"
+                >
+                  ASCII Table (0-127)
+                </h2>
+                <input
+                  type="text"
+                  id="ascii-search"
+                  class="input-field text-sm"
+                  placeholder="Search..."
+                  style="width: 150px"
+                />
+              </div>
+              <div class="flex gap-2 mb-4">
+                <button
+                  class="ascii-filter-btn btn-secondary text-xs active"
+                  data-filter="all"
+                >
+                  All
+                </button>
+                <button
+                  class="ascii-filter-btn btn-secondary text-xs"
+                  data-filter="control"
+                >
+                  Control
+                </button>
+                <button
+                  class="ascii-filter-btn btn-secondary text-xs"
+                  data-filter="printable"
+                >
+                  Printable
+                </button>
+                <button
+                  class="ascii-filter-btn btn-secondary text-xs"
+                  data-filter="letters"
+                >
+                  Letters
+                </button>
+                <button
+                  class="ascii-filter-btn btn-secondary text-xs"
+                  data-filter="digits"
+                >
+                  Digits
+                </button>
+              </div>
+              <div class="overflow-auto max-h-96 scrollbar-thin">
+                <div
+                  class="grid grid-cols-8 sm:grid-cols-16 gap-1"
+                  id="ascii-table"
+                ></div>
+              </div>
+            </div>
+
+            <div class="card p-6">
+              <h2
+                class="font-mono text-lg font-bold mb-4"
+                style="color: var(--accent-cyan)"
+              >
+                Selected Character
+              </h2>
+              <div id="ascii-selected" class="text-center">
+                <div
+                  class="text-6xl font-mono mb-4"
+                  id="ascii-char-display"
+                  style="color: var(--fg-primary)"
+                >
+                  ?
+                </div>
+                <div class="space-y-3 text-left">
+                  <div
+                    class="flex justify-between p-2 rounded"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <span class="text-xs" style="color: var(--fg-muted)"
+                      >Name</span
+                    >
+                    <span
+                      class="font-mono text-sm"
+                      id="ascii-name"
+                      style="color: var(--fg-primary)"
+                      >-</span
+                    >
+                  </div>
+                  <div
+                    class="flex justify-between p-2 rounded"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <span class="text-xs" style="color: var(--fg-muted)"
+                      >Decimal</span
+                    >
+                    <span
+                      class="font-mono text-sm"
+                      id="ascii-decimal"
+                      style="color: var(--fg-primary)"
+                      >-</span
+                    >
+                  </div>
+                  <div
+                    class="flex justify-between p-2 rounded"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <span class="text-xs" style="color: var(--fg-muted)"
+                      >Binary</span
+                    >
+                    <span
+                      class="font-mono text-sm"
+                      id="ascii-binary"
+                      style="color: var(--accent-cyan)"
+                      >-</span
+                    >
+                  </div>
+                  <div
+                    class="flex justify-between p-2 rounded"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <span class="text-xs" style="color: var(--fg-muted)"
+                      >Hex</span
+                    >
+                    <span
+                      class="font-mono text-sm"
+                      id="ascii-hex"
+                      style="color: var(--accent-amber)"
+                      >-</span
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="mt-6 p-4 rounded-lg"
+                style="background: var(--bg-secondary)"
+              >
+                <h3
+                  class="font-semibold text-sm mb-3"
+                  style="color: var(--fg-primary)"
+                >
+                  Key ASCII Codes
+                </h3>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="flex justify-between">
+                    <span style="color: var(--fg-muted)">'A'</span
+                    ><span class="font-mono" style="color: var(--accent-cyan)"
+                      >65</span
+                    >
+                  </div>
+                  <div class="flex justify-between">
+                    <span style="color: var(--fg-muted)">'a'</span
+                    ><span class="font-mono" style="color: var(--accent-cyan)"
+                      >97</span
+                    >
+                  </div>
+                  <div class="flex justify-between">
+                    <span style="color: var(--fg-muted)">'0'</span
+                    ><span class="font-mono" style="color: var(--accent-cyan)"
+                      >48</span
+                    >
+                  </div>
+                  <div class="flex justify-between">
+                    <span style="color: var(--fg-muted)">' '</span
+                    ><span class="font-mono" style="color: var(--accent-cyan)"
+                      >32</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pixels Tab -->
+        <section id="tab-pixels" class="tab-content hidden">
+          <div class="grid lg:grid-cols-2 gap-6">
+            <div class="card p-6">
+              <h2
+                class="font-mono text-lg font-bold mb-4"
+                style="color: var(--accent-cyan)"
+              >
+                Image Pixel Representation
+              </h2>
+              <div class="flex justify-center mb-4">
+                <div
+                  class="grid gap-0.5 p-2 rounded-lg"
+                  style="background: var(--bg-secondary)"
+                  id="pixel-grid"
+                ></div>
+              </div>
+              <div class="flex gap-2 justify-center mb-4">
+                <button
+                  class="btn-secondary text-xs"
+                  onclick="clearPixelGrid()"
+                >
+                  Clear
+                </button>
+                <button class="btn-secondary text-xs" onclick="fillPixelGrid()">
+                  Fill
+                </button>
+                <button
+                  class="btn-secondary text-xs"
+                  onclick="invertPixelGrid()"
+                >
+                  Invert
+                </button>
+                <button
+                  class="btn-secondary text-xs"
+                  onclick="randomPixelGrid()"
+                >
+                  Random
+                </button>
+              </div>
+              <div class="flex items-center justify-center gap-4">
+                <label class="text-sm" style="color: var(--fg-secondary)"
+                  >Grid Size:</label
+                >
+                <select
+                  id="pixel-grid-size"
+                  class="input-field text-sm"
+                  onchange="resizePixelGrid()"
+                >
+                  <option value="4">4x4</option>
+                  <option value="8" selected>8x8</option>
+                  <option value="16">16x16</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card p-6">
+              <h2
+                class="font-mono text-lg font-bold mb-4"
+                style="color: var(--accent-cyan)"
+              >
+                Binary Output
+              </h2>
+              <div class="space-y-4">
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Binary per Row</label
+                  >
+                  <div
+                    class="space-y-1 font-mono text-xs max-h-40 overflow-auto scrollbar-thin"
+                    id="pixel-rows"
+                  ></div>
+                </div>
+                <div>
+                  <label
+                    class="block text-sm font-medium mb-2"
+                    style="color: var(--fg-secondary)"
+                    >Full Binary String</label
+                  >
+                  <div
+                    class="p-3 rounded-lg font-mono text-xs break-all max-h-32 overflow-auto scrollbar-thin"
+                    style="background: var(--bg-secondary)"
+                    id="pixel-binary-full"
+                  >
+                    -
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div
+                    class="p-3 rounded-lg text-center"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <div class="text-xs" style="color: var(--fg-muted)">
+                      Total Pixels
+                    </div>
+                    <div
+                      class="font-mono text-lg font-bold"
+                      style="color: var(--fg-primary)"
+                      id="pixel-total"
+                    >
+                      64
+                    </div>
+                  </div>
+                  <div
+                    class="p-3 rounded-lg text-center"
+                    style="background: var(--bg-secondary)"
+                  >
+                    <div class="text-xs" style="color: var(--fg-muted)">
+                      Total Bits
+                    </div>
+                    <div
+                      class="font-mono text-lg font-bold"
+                      style="color: var(--accent-cyan)"
+                      id="pixel-bits"
+                    >
+                      64
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="p-4 rounded-lg"
+                  style="
+                    background: var(--bg-secondary);
+                    border-left: 3px solid var(--accent-amber);
+                  "
+                >
+                  <h3
+                    class="font-semibold text-sm mb-2"
+                    style="color: var(--fg-primary)"
+                  >
+                    File Size Estimates
+                  </h3>
+                  <div class="space-y-2 text-xs">
+                    <div class="flex justify-between">
+                      <span style="color: var(--fg-muted)">1-bit (B&W)</span
+                      ><span
+                        class="font-mono"
+                        style="color: var(--fg-secondary)"
+                        ><span id="size-1bit">8</span> bytes</span
+                      >
+                    </div>
+                    <div class="flex justify-between">
+                      <span style="color: var(--fg-muted)"
+                        >8-bit (256 colors)</span
+                      ><span
+                        class="font-mono"
+                        style="color: var(--fg-secondary)"
+                        ><span id="size-8bit">64</span> bytes</span
+                      >
+                    </div>
+                    <div class="flex justify-between">
+                      <span style="color: var(--fg-muted)"
+                        >24-bit (True Color)</span
+                      ><span
+                        class="font-mono"
+                        style="color: var(--fg-secondary)"
+                        ><span id="size-24bit">192</span> bytes</span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Challenges Tab -->
+        <section id="tab-challenges" class="tab-content hidden">
+          <div class="grid lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2
+                  class="font-mono text-lg font-bold"
+                  style="color: var(--accent-cyan)"
+                >
+                  Challenges
+                </h2>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm" style="color: var(--fg-muted)"
+                    >Score:</span
+                  >
+                  <span
+                    class="font-mono font-bold"
+                    style="color: var(--accent-amber)"
+                    id="total-score"
+                    >0</span
+                  >
+                </div>
+              </div>
+              <div id="challenge-list" class="space-y-3"></div>
+            </div>
+
+            <div class="card p-6" id="challenge-panel">
+              <h2
+                class="font-mono text-lg font-bold mb-4"
+                style="color: var(--accent-cyan)"
+              >
+                Current Challenge
+              </h2>
+              <div id="challenge-content" class="text-center py-8">
+                <svg
+                  class="w-12 h-12 mx-auto mb-4"
+                  style="color: var(--fg-muted)"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                  />
+                </svg>
+                <p class="text-sm" style="color: var(--fg-muted)">
+                  Select a challenge to begin
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Learn Modal -->
+      <div
+        id="learn-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop"
+      >
+        <div class="card p-6 max-w-lg w-full relative">
+          <button
+            onclick="closeLearnModal()"
+            class="absolute top-4 right-4 text-[var(--fg-muted)] hover:text-[var(--fg-primary)]"
+          >
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+          <h2
+            class="font-mono text-lg font-bold mb-4"
+            style="color: var(--accent-cyan)"
+          >
+            Why Binary?
+          </h2>
+          <div class="space-y-3 text-sm" style="color: var(--fg-secondary)">
+            <p>
+              Computers use binary because their processors contain billions of
+              tiny switches called
+              <strong style="color: var(--fg-primary)">transistors</strong>.
+            </p>
+            <p>
+              Each transistor has only
+              <strong style="color: var(--fg-primary)">two states</strong>:
+            </p>
+            <ul class="list-disc list-inside pl-2 space-y-1">
+              <li>
+                <strong>ON</strong> (electricity flowing) =
+                <strong style="color: var(--accent-cyan)">1</strong>
+              </li>
+              <li>
+                <strong>OFF</strong> (no electricity) =
+                <strong style="color: var(--fg-muted)">0</strong>
+              </li>
+            </ul>
+            <p>
+              This is why computers use
+              <strong style="color: var(--fg-primary)">base-2</strong> (binary)
+              instead of our everyday base-10 (denary).
+            </p>
+            <div
+              class="p-3 rounded-lg mt-4"
+              style="background: var(--bg-secondary)"
+            >
+              <p class="text-xs" style="color: var(--accent-amber)">
+                Fun fact: A modern CPU has over 1 billion transistors, each
+                switching billions of times per second!
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div
+        id="toast"
+        class="fixed bottom-4 right-4 p-4 rounded-lg shadow-lg transform translate-y-full opacity-0 transition-all duration-300"
+        style="
+          background: var(--bg-card);
+          border: 1px solid var(--accent-green);
+        "
+      >
+        <div class="flex items-center gap-2">
+          <svg
+            class="w-5 h-5"
+            style="color: var(--accent-green)"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M5 13l4 4L19 7"
+            />
+          </svg>
+          <span
+            id="toast-message"
+            class="text-sm"
+            style="color: var(--fg-primary)"
+            >Copied to clipboard!</span
+          >
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ==================== DATA ====================
+      const PLACE_VALUES = [128, 64, 32, 16, 8, 4, 2, 1];
+      const ASCII_DATA = generateASCIIData();
+
+      const CHALLENGES = [
+        {
+          id: "binary-1",
+          type: "conversion",
+          title: "Convert 42 to Binary",
+          instruction: "Toggle the bits to create the number 42 in binary.",
+          difficulty: "beginner",
+          hints: ["Find place values that add to 42", "42 = 32 + 8 + 2"],
+          targetDenary: 42,
+          points: 10,
+        },
+        {
+          id: "binary-2",
+          type: "conversion",
+          title: "What is 'A' in binary?",
+          instruction: "Set the bits to represent the letter 'A' (ASCII).",
+          difficulty: "beginner",
+          hints: ["'A' is ASCII code 65", "65 = 64 + 1"],
+          targetDenary: 65,
+          points: 15,
+        },
+        {
+          id: "binary-3",
+          type: "creative",
+          title: "Spell Your Initial",
+          instruction: "Set the bits to the first letter of your name.",
+          difficulty: "intermediate",
+          hints: [
+            "Look up your letter in the ASCII tab",
+            "Convert the denary code to binary",
+          ],
+          validateFunc: "letterCheck",
+          points: 25,
+        },
+        {
+          id: "binary-6",
+          type: "conversion",
+          title: "Maximum Value",
+          instruction: "Set all bits to 1. What is the maximum 8-bit value?",
+          difficulty: "beginner",
+          hints: ["Turn all bits ON", "128+64+32+16+8+4+2+1 = ?"],
+          targetDenary: 255,
+          points: 10,
+        },
+      ];
+
+      // ==================== STATE ====================
+      let currentBits = [0, 0, 0, 0, 0, 0, 0, 0];
+      let adderBitsA = [0, 0, 0, 0, 0, 0, 0, 0];
+      let adderBitsB = [0, 0, 0, 0, 0, 0, 0, 0];
+      let pixelGrid = [];
+      let pixelGridSize = 8;
+      let activeChallenge = null;
+      let totalScore = 0;
+      let completedChallenges = new Set();
+      let selectedASCIICode = 65;
+      let stepMode = false;
+      let currentStep = -1;
+      let adderResultCache = null;
+
+      // ==================== INITIALIZATION ====================
+      document.addEventListener("DOMContentLoaded", () => {
+        loadProgress();
+        initTabs();
+        initBitDisplay();
+        initAdder();
+        initASCIITable();
+        initPixelGrid();
+        initChallenges();
+        updateAllDisplays();
+      });
+
+      // ==================== PERSISTENCE ====================
+      function loadProgress() {
+        try {
+          const savedScore = localStorage.getItem("binary-tool-score");
+          const savedCompleted = localStorage.getItem("binary-tool-completed");
+          if (savedScore) totalScore = parseInt(savedScore);
+          if (savedCompleted)
+            completedChallenges = new Set(JSON.parse(savedCompleted));
+        } catch (e) {
+          console.error("LocalStorage not available");
+        }
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem("binary-tool-score", totalScore.toString());
+          localStorage.setItem(
+            "binary-tool-completed",
+            JSON.stringify([...completedChallenges]),
+          );
+        } catch (e) {
+          console.error("LocalStorage not available");
+        }
+      }
+
+      // ==================== TAB NAVIGATION ====================
+      function initTabs() {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+      }
+
+      function switchTab(tabId) {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.classList.remove("tab-active");
+          btn.style.color = "var(--fg-muted)";
+          btn.setAttribute("aria-selected", "false");
+        });
+        document
+          .querySelectorAll(".tab-content")
+          .forEach((content) => content.classList.add("hidden"));
+
+        const activeBtn = document.querySelector(`[data-tab="${tabId}"]`);
+        if (activeBtn) {
+          activeBtn.classList.add("tab-active");
+          activeBtn.style.color = "";
+          activeBtn.setAttribute("aria-selected", "true");
+        }
+        const activeContent = document.getElementById(`tab-${tabId}`);
+        if (activeContent) activeContent.classList.remove("hidden");
+      }
+
+      // ==================== BIT DISPLAY ====================
+      function initBitDisplay() {
+        renderBitDisplay("place-values", "bit-display");
+
+        document
+          .getElementById("input-denary")
+          .addEventListener("input", handleDenaryInput);
+        document
+          .getElementById("input-binary")
+          .addEventListener("input", handleBinaryInput);
+        document
+          .getElementById("input-hex")
+          .addEventListener("input", handleHexInput);
+        document
+          .getElementById("input-ascii")
+          .addEventListener("input", handleAsciiInput);
+
+        // Keyboard navigation for bits
+        document
+          .getElementById("bit-display")
+          .addEventListener("keydown", (e) => {
+            const idx = parseInt(document.activeElement.dataset.index);
+            if (isNaN(idx)) return;
+            if (e.key === "ArrowRight" && idx < 7)
+              document
+                .querySelector(`#bit-display [data-index="${idx + 1}"]`)
+                .focus();
+            if (e.key === "ArrowLeft" && idx > 0)
+              document
+                .querySelector(`#bit-display [data-index="${idx - 1}"]`)
+                .focus();
+            if (e.key === " " || e.key === "Enter") {
+              e.preventDefault();
+              toggleBit(idx);
+            }
+          });
+      }
+
+      function renderBitDisplay(placeContainerId, bitContainerId) {
+        const placeContainer = document.getElementById(placeContainerId);
+        const bitContainer = document.getElementById(bitContainerId);
+        if (!placeContainer || !bitContainer) return;
+
+        placeContainer.innerHTML = "";
+        bitContainer.innerHTML = "";
+
+        PLACE_VALUES.forEach((val, i) => {
+          const placeEl = document.createElement("div");
+          placeEl.className = "font-mono text-xs text-center w-8 sm:w-10";
+          placeEl.style.color = "var(--fg-muted)";
+          placeEl.textContent = val;
+          placeContainer.appendChild(placeEl);
+
+          const bitEl = document.createElement("button");
+          bitEl.className = `bit-box w-8 h-10 sm:w-10 sm:h-12 rounded-lg font-mono text-lg sm:text-xl font-bold flex items-center justify-center ${currentBits[i] ? "bit-on" : "bit-off"}`;
+          bitEl.textContent = currentBits[i];
+          bitEl.setAttribute(
+            "aria-label",
+            `Bit ${val}, currently ${currentBits[i]}`,
+          );
+          bitEl.setAttribute("data-index", i);
+          bitEl.addEventListener("click", () => toggleBit(i));
+          bitContainer.appendChild(bitEl);
+        });
+      }
+
+      function toggleBit(index) {
+        currentBits[index] = currentBits[index] === 0 ? 1 : 0;
+        updateAllDisplays();
+        checkChallengeCompletion();
+      }
+
+      function setAllBits(value) {
+        currentBits = currentBits.map(() => value);
+        updateAllDisplays();
+      }
+
+      function randomBits() {
+        currentBits = currentBits.map(() => Math.round(Math.random()));
+        updateAllDisplays();
+      }
+
+      function updateAllDisplays() {
+        const denary = bitsToDenary(currentBits);
+        const hex = denaryToHex(denary);
+        const asciiChar = denaryToAscii(denary);
+
+        document.getElementById("denary-display").textContent = denary;
+        document.getElementById("hex-display").textContent = hex;
+        document.getElementById("ascii-display").textContent = asciiChar;
+        document.getElementById("unicode-display").textContent =
+          `U+${denary.toString(16).toUpperCase().padStart(4, "0")}`;
+
+        const bitBoxes = document.querySelectorAll("#bit-display .bit-box");
+        bitBoxes.forEach((box, i) => {
+          box.textContent = currentBits[i];
+          box.className = `bit-box w-8 h-10 sm:w-10 sm:h-12 rounded-lg font-mono text-lg sm:text-xl font-bold flex items-center justify-center ${currentBits[i] ? "bit-on" : "bit-off"}`;
+        });
+
+        // Update inputs silently
+        if (document.activeElement !== document.getElementById("input-denary"))
+          document.getElementById("input-denary").value = denary;
+        if (document.activeElement !== document.getElementById("input-binary"))
+          document.getElementById("input-binary").value = currentBits.join("");
+        if (document.activeElement !== document.getElementById("input-hex"))
+          document.getElementById("input-hex").value = hex;
+      }
+
+      function handleDenaryInput(e) {
+        let val = parseInt(e.target.value) || 0;
+        if (val > 255) val = 255;
+        if (val < 0) val = 0;
+        currentBits = denaryToBits(val);
+        updateAllDisplays();
+      }
+
+      function handleBinaryInput(e) {
+        const val = e.target.value
+          .replace(/[^01]/g, "")
+          .slice(0, 8)
+          .padStart(8, "0");
+        currentBits = val.split("").map((b) => parseInt(b));
+        updateAllDisplays();
+      }
+
+      function handleHexInput(e) {
+        const val = e.target.value.replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
+        if (val.length > 0) {
+          currentBits = denaryToBits(hexToDenary(val));
+          updateAllDisplays();
+        }
+      }
+
+      function handleAsciiInput(e) {
+        const char = e.target.value.slice(0, 1);
+        if (char) {
+          const code = char.charCodeAt(0);
+          // For learning purposes, we only map the lower 8 bits for the display
+          currentBits = denaryToBits(code % 256);
+          updateAllDisplays();
+        }
+      }
+
+      function demonstrateOverflow() {
+        setAllBits(1); // Set to 255
+        showToast(
+          "Value is 255. Adding 1 would cause overflow, wrapping to 0!",
+        );
+      }
+
+      // ==================== CONVERSION UTILITIES ====================
+      function bitsToDenary(bits) {
+        return bits.reduce((acc, bit, i) => acc + bit * PLACE_VALUES[i], 0);
+      }
+
+      function denaryToBits(num) {
+        const clampedNum = Math.max(0, Math.min(255, Math.floor(num)));
+        let remaining = clampedNum;
+        return PLACE_VALUES.map((pv) => {
+          const bit = remaining >= pv ? 1 : 0;
+          if (bit) remaining -= pv;
+          return bit;
+        });
+      }
+
+      function denaryToHex(num) {
+        return num.toString(16).toUpperCase().padStart(2, "0");
+      }
+      function hexToDenary(hex) {
+        return parseInt(hex, 16) || 0;
+      }
+      function denaryToAscii(num) {
+        if (num < 32 || num > 126)
+          return ASCII_DATA[num] ? ASCII_DATA[num].character : "N/A";
+        return String.fromCharCode(num);
+      }
+
+      // ==================== ADDER ====================
+      function initAdder() {
+        renderAdderBits();
+        updateAdderDisplay();
+      }
+
+      function renderAdderBits() {
+        ["a", "b"].forEach((type) => {
+          const bits = type === "a" ? adderBitsA : adderBitsB;
+          const container = document.getElementById(`adder-bits-${type}`);
+          if (!container) return;
+          container.innerHTML = "";
+
+          PLACE_VALUES.forEach((_, i) => {
+            const bitEl = document.createElement("button");
+            bitEl.className = `bit-box w-6 h-8 sm:w-8 sm:h-10 rounded font-mono text-sm font-bold flex items-center justify-center ${bits[i] ? "bit-on" : "bit-off"}`;
+            bitEl.textContent = bits[i];
+            bitEl.addEventListener("click", () => {
+              if (type === "a") adderBitsA[i] = adderBitsA[i] === 0 ? 1 : 0;
+              else adderBitsB[i] = adderBitsB[i] === 0 ? 1 : 0;
+              resetStepMode();
+              renderAdderBits();
+              updateAdderDisplay();
+            });
+            container.appendChild(bitEl);
+          });
+        });
+      }
+
+      function updateAdderDisplay() {
+        const denaryA = bitsToDenary(adderBitsA);
+        const denaryB = bitsToDenary(adderBitsB);
+
+        document.getElementById("adder-denary-a").textContent = denaryA;
+        document.getElementById("adder-denary-b").textContent = denaryB;
+
+        const { result, carry, overflow } = addBinary(adderBitsA, adderBitsB);
+        adderResultCache = { result, carry, overflow };
+
+        document.getElementById("adder-denary-result").textContent =
+          bitsToDenary(result);
+
+        // Render result
+        const resultContainer = document.getElementById("adder-result");
+        resultContainer.innerHTML = "";
+        result.forEach((bit, i) => {
+          const el = document.createElement("div");
+          el.className = `w-6 h-8 sm:w-8 sm:h-10 rounded font-mono text-sm font-bold flex items-center justify-center`;
+          el.style.background = bit ? "var(--accent-green)" : "var(--bit-off)";
+          el.style.color = bit ? "var(--bg-primary)" : "var(--fg-muted)";
+          el.textContent = bit;
+          resultContainer.appendChild(el);
+        });
+
+        // Render carry
+        const carryContainer = document.getElementById("adder-carry");
+        carryContainer.innerHTML = "";
+        carry.forEach((bit, i) => {
+          const el = document.createElement("div");
+          el.className = `w-6 h-8 sm:w-8 sm:h-10 rounded font-mono text-xs font-bold flex items-center justify-center`;
+          el.style.background = bit ? "var(--accent-amber)" : "transparent";
+          el.style.color = bit ? "var(--bg-primary)" : "var(--fg-muted)";
+          el.textContent = bit || "";
+          carryContainer.appendChild(el);
+        });
+
+        // Overflow warning
+        const warning = document.getElementById("overflow-warning");
+        if (overflow) warning.classList.remove("hidden");
+        else warning.classList.add("hidden");
+      }
+
+      function addBinary(a, b) {
+        const result = [0, 0, 0, 0, 0, 0, 0, 0];
+        const carry = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let carryVal = 0;
+
+        for (let i = 7; i >= 0; i--) {
+          const sum = a[i] + b[i] + carryVal;
+          result[i] = sum % 2;
+          carryVal = Math.floor(sum / 2);
+          carry[i + 1] = carryVal;
+        }
+        carry[0] = carryVal;
+        return { result, carry, overflow: carryVal === 1 };
+      }
+
+      function setAdderPreset(a, b) {
+        adderBitsA = denaryToBits(a);
+        adderBitsB = denaryToBits(b);
+        resetStepMode();
+        renderAdderBits();
+        updateAdderDisplay();
+      }
+
+      function resetAdder() {
+        adderBitsA = [0, 0, 0, 0, 0, 0, 0, 0];
+        adderBitsB = [0, 0, 0, 0, 0, 0, 0, 0];
+        resetStepMode();
+        renderAdderBits();
+        updateAdderDisplay();
+      }
+
+      // Step Mode
+      function toggleStepMode() {
+        stepMode = !stepMode;
+        const btn = document.getElementById("step-mode-btn");
+        const actionBtn = document.getElementById("step-action-btn");
+        const explanation = document.getElementById("step-explanation");
+
+        if (stepMode) {
+          btn.textContent = "Exit Step Mode";
+          actionBtn.classList.remove("hidden");
+          explanation.classList.remove("hidden");
+          currentStep = 8; // Start at bit 8 (index 7)
+          highlightStep(currentStep);
+          document.getElementById("step-text").textContent =
+            `Ready to start from bit ${currentStep} (LSB). Press Next Step.`;
+        } else {
+          btn.textContent = "Enable Step Mode";
+          actionBtn.classList.add("hidden");
+          explanation.classList.add("hidden");
+          clearHighlights();
+        }
+      }
+
+      function resetStepMode() {
+        if (stepMode) toggleStepMode();
+      }
+
+      function highlightStep(idx) {
+        clearHighlights();
+        // Highlight bits at index idx
+        const boxA = document.getElementById("adder-bits-a").children[idx];
+        const boxB = document.getElementById("adder-bits-b").children[idx];
+        if (boxA) boxA.classList.add("highlight-bit");
+        if (boxB) boxB.classList.add("highlight-bit");
+      }
+
+      function clearHighlights() {
+        document
+          .querySelectorAll(".highlight-bit")
+          .forEach((el) => el.classList.remove("highlight-bit"));
+      }
+
+      function performNextStep() {
+        if (!stepMode || !adderResultCache) return;
+
+        currentStep--;
+        if (currentStep < 0) {
+          document.getElementById("step-text").textContent =
+            "Calculation complete!";
+          clearHighlights();
+          return;
+        }
+
+        highlightStep(currentStep);
+        const bitA = adderBitsA[currentStep];
+        const bitB = adderBitsB[currentStep];
+        const carryIn =
+          currentStep === 7 ? 0 : adderResultCache.carry[currentStep + 2]; // carry array is +1 size
+        const sum = bitA + bitB + carryIn;
+        const resultBit = sum % 2;
+        const carryOut = Math.floor(sum / 2);
+
+        document.getElementById("step-text").innerHTML = `
+        Processing Bit ${currentStep + 1}:<br>
+        <span style="color:var(--accent-cyan)">${bitA}</span> + <span style="color:var(--accent-cyan)">${bitB}</span> + <span style="color:var(--accent-amber)">${carryIn} (carry)</span> = ${sum}<br>
+        Result: <strong style="color:var(--accent-green)">${resultBit}</strong>, Carry out: <strong style="color:var(--accent-amber)">${carryOut}</strong>
+      `;
+      }
+
+      // ==================== ASCII TABLE ====================
+      function generateASCIIData() {
+        const data = {};
+        for (let i = 0; i < 128; i++) {
+          let char, name, category;
+          if (i < 32) {
+            category = "control";
+            const controlNames = [
+              "NUL",
+              "SOH",
+              "STX",
+              "ETX",
+              "EOT",
+              "ENQ",
+              "ACK",
+              "BEL",
+              "BS",
+              "TAB",
+              "LF",
+              "VT",
+              "FF",
+              "CR",
+              "SO",
+              "SI",
+              "DLE",
+              "DC1",
+              "DC2",
+              "DC3",
+              "DC4",
+              "NAK",
+              "SYN",
+              "ETB",
+              "CAN",
+              "EM",
+              "SUB",
+              "ESC",
+              "FS",
+              "GS",
+              "RS",
+              "US",
+            ];
+            char = controlNames[i];
+            name = getControlName(i);
+          } else if (i === 127) {
+            category = "control";
+            char = "DEL";
+            name = "Delete";
+          } else {
+            category = "printable";
+            char = String.fromCharCode(i);
+            name = getPrintableName(i);
+          }
+          data[i] = {
+            code: i,
+            binary: i.toString(2).padStart(8, "0"),
+            hex: i.toString(16).toUpperCase().padStart(2, "0"),
+            character: char,
+            name,
+            category,
+            isPrintable: i >= 32 && i <= 126,
+          };
+        }
+        return data;
+      }
+
+      function getControlName(code) {
+        const names = [
+          "Null",
+          "Start of Heading",
+          "Start of Text",
+          "End of Text",
+          "End of Transmission",
+          "Enquiry",
+          "Acknowledge",
+          "Bell",
+          "Backspace",
+          "Horizontal Tab",
+          "Line Feed",
+          "Vertical Tab",
+          "Form Feed",
+          "Carriage Return",
+          "Shift Out",
+          "Shift In",
+          "Data Link Escape",
+          "Device Control 1",
+          "Device Control 2",
+          "Device Control 3",
+          "Device Control 4",
+          "Negative Acknowledge",
+          "Synchronous Idle",
+          "End of Transmission Block",
+          "Cancel",
+          "End of Medium",
+          "Substitute",
+          "Escape",
+          "File Separator",
+          "Group Separator",
+          "Record Separator",
+          "Unit Separator",
+        ];
+        return names[code] || "Control";
+      }
+
+      function getPrintableName(code) {
+        if (code === 32) return "Space";
+        if (code >= 48 && code <= 57)
+          return `Digit ${String.fromCharCode(code)}`;
+        if (code >= 65 && code <= 90)
+          return `Capital ${String.fromCharCode(code)}`;
+        if (code >= 97 && code <= 122)
+          return `Lowercase ${String.fromCharCode(code).toUpperCase()}`;
+        const symbols = [
+          "Exclamation Mark",
+          "Quotation Mark",
+          "Number Sign",
+          "Dollar Sign",
+          "Percent Sign",
+          "Ampersand",
+          "Apostrophe",
+          "Left Parenthesis",
+          "Right Parenthesis",
+          "Asterisk",
+          "Plus Sign",
+          "Comma",
+          "Hyphen",
+          "Period",
+          "Slash",
+          "Colon",
+          "Semicolon",
+          "Less Than",
+          "Equals",
+          "Greater Than",
+          "Question Mark",
+          "At Sign",
+        ];
+        const symbolIndex = code - 33;
+        if (symbolIndex >= 0 && symbolIndex < symbols.length)
+          return symbols[symbolIndex];
+        const moreSymbols = {
+          91: "Left Bracket",
+          92: "Backslash",
+          93: "Right Bracket",
+          94: "Caret",
+          95: "Underscore",
+          96: "Grave Accent",
+          123: "Left Brace",
+          124: "Vertical Bar",
+          125: "Right Brace",
+          126: "Tilde",
+        };
+        return moreSymbols[code] || "Symbol";
+      }
+
+      function initASCIITable() {
+        renderASCIITable("all");
+        selectASCII(65);
+        document
+          .getElementById("ascii-search")
+          .addEventListener("input", handleASCIISearch);
+        document.querySelectorAll(".ascii-filter-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document
+              .querySelectorAll(".ascii-filter-btn")
+              .forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            renderASCIITable(btn.dataset.filter);
+          });
+        });
+      }
+
+      function renderASCIITable(filter) {
+        const container = document.getElementById("ascii-table");
+        if (!container) return;
+        container.innerHTML = "";
+
+        for (let i = 0; i < 128; i++) {
+          const entry = ASCII_DATA[i];
+          let show = false;
+          if (filter === "all") show = true;
+          else if (filter === "control") show = entry.category === "control";
+          else if (filter === "printable")
+            show = entry.category === "printable";
+          else if (filter === "letters")
+            show = (i >= 65 && i <= 90) || (i >= 97 && i <= 122);
+          else if (filter === "digits") show = i >= 48 && i <= 57;
+
+          if (show) {
+            const cell = document.createElement("button");
+            cell.className = `ascii-cell p-1 rounded text-center font-mono text-xs ${i === selectedASCIICode ? "selected" : ""}`;
+            cell.style.border = "1px solid var(--border)";
+            cell.innerHTML = `<div style="color: ${entry.isPrintable ? "var(--fg-primary)" : "var(--fg-muted)"};">${entry.character}</div><div style="color: var(--fg-muted); font-size: 9px;">${entry.hex}</div>`;
+            cell.addEventListener("click", () => selectASCII(i));
+            container.appendChild(cell);
+          }
+        }
+      }
+
+      function selectASCII(code) {
+        selectedASCIICode = code;
+        const entry = ASCII_DATA[code];
+        document.getElementById("ascii-char-display").textContent =
+          entry.character;
+        document.getElementById("ascii-char-display").style.color =
+          entry.isPrintable ? "var(--fg-primary)" : "var(--fg-muted)";
+        document.getElementById("ascii-name").textContent = entry.name;
+        document.getElementById("ascii-decimal").textContent = code;
+        document.getElementById("ascii-binary").textContent = entry.binary;
+        document.getElementById("ascii-hex").textContent = entry.hex;
+        renderASCIITable(
+          document.querySelector(".ascii-filter-btn.active").dataset.filter,
+        ); // Refresh highlight
+      }
+
+      function handleASCIISearch(e) {
+        const query = e.target.value.toLowerCase();
+        if (!query) {
+          renderASCIITable("all");
+          return;
+        }
+        const container = document.getElementById("ascii-table");
+        container.innerHTML = "";
+        for (let i = 0; i < 128; i++) {
+          const entry = ASCII_DATA[i];
+          const matches =
+            entry.name.toLowerCase().includes(query) ||
+            entry.character.toLowerCase().includes(query) ||
+            entry.hex.toLowerCase().includes(query) ||
+            entry.binary.includes(query) ||
+            i.toString().includes(query);
+          if (matches) {
+            const cell = document.createElement("button");
+            cell.className = `ascii-cell p-1 rounded text-center font-mono text-xs ${i === selectedASCIICode ? "selected" : ""}`;
+            cell.style.border = "1px solid var(--border)";
+            cell.innerHTML = `<div style="color: ${entry.isPrintable ? "var(--fg-primary)" : "var(--fg-muted)"};">${entry.character}</div><div style="color: var(--fg-muted); font-size: 9px;">${entry.hex}</div>`;
+            cell.addEventListener("click", () => selectASCII(i));
+            container.appendChild(cell);
+          }
+        }
+      }
+
+      // ==================== PIXEL GRID ====================
+      function initPixelGrid() {
+        initPixelGridArray();
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+
+      function initPixelGridArray() {
+        pixelGrid = Array(pixelGridSize)
+          .fill(null)
+          .map(() => Array(pixelGridSize).fill(0));
+      }
+
+      function renderPixelGrid() {
+        const container = document.getElementById("pixel-grid");
+        if (!container) return;
+        container.innerHTML = "";
+        container.style.gridTemplateColumns = `repeat(${pixelGridSize}, 1fr)`;
+        const cellSize = Math.max(12, Math.min(24, 200 / pixelGridSize));
+        for (let y = 0; y < pixelGridSize; y++) {
+          for (let x = 0; x < pixelGridSize; x++) {
+            const cell = document.createElement("button");
+            cell.className = "pixel-cell rounded-sm";
+            cell.style.width = `${cellSize}px`;
+            cell.style.height = `${cellSize}px`;
+            cell.style.background = pixelGrid[y][x]
+              ? "var(--fg-primary)"
+              : "var(--bg-primary)";
+            cell.style.border = "1px solid var(--border)";
+            cell.addEventListener("click", () => togglePixel(x, y));
+            container.appendChild(cell);
+          }
+        }
+      }
+
+      function togglePixel(x, y) {
+        pixelGrid[y][x] = pixelGrid[y][x] === 0 ? 1 : 0;
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+      function clearPixelGrid() {
+        initPixelGridArray();
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+      function fillPixelGrid() {
+        pixelGrid = Array(pixelGridSize)
+          .fill(null)
+          .map(() => Array(pixelGridSize).fill(1));
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+      function invertPixelGrid() {
+        pixelGrid = pixelGrid.map((row) =>
+          row.map((cell) => (cell === 0 ? 1 : 0)),
+        );
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+      function randomPixelGrid() {
+        pixelGrid = pixelGrid.map((row) =>
+          row.map(() => Math.round(Math.random())),
+        );
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+      function resizePixelGrid() {
+        pixelGridSize = parseInt(
+          document.getElementById("pixel-grid-size").value,
+        );
+        initPixelGridArray();
+        renderPixelGrid();
+        updatePixelOutput();
+      }
+
+      function updatePixelOutput() {
+        const rowsContainer = document.getElementById("pixel-rows");
+        rowsContainer.innerHTML = "";
+        pixelGrid.forEach((row, i) => {
+          const rowEl = document.createElement("div");
+          rowEl.className = "flex items-center gap-2";
+          rowEl.innerHTML = `<span style="color: var(--fg-muted); width: 20px;">${i + 1}</span><span style="color: var(--accent-cyan);">${row.join("")}</span>`;
+          rowsContainer.appendChild(rowEl);
+        });
+        const fullBinary = pixelGrid.flat().join("");
+        document.getElementById("pixel-binary-full").textContent = fullBinary;
+        const totalPixels = pixelGridSize * pixelGridSize;
+        document.getElementById("pixel-total").textContent = totalPixels;
+        document.getElementById("pixel-bits").textContent = totalPixels;
+        document.getElementById("size-1bit").textContent = Math.ceil(
+          totalPixels / 8,
+        );
+        document.getElementById("size-8bit").textContent = totalPixels;
+        document.getElementById("size-24bit").textContent = totalPixels * 3;
+      }
+
+      // ==================== CHALLENGES ====================
+      function initChallenges() {
+        renderChallengeList();
+      }
+
+      function renderChallengeList() {
+        const container = document.getElementById("challenge-list");
+        if (!container) return;
+        container.innerHTML = "";
+
+        document.getElementById("total-score").textContent = totalScore;
+
+        CHALLENGES.forEach((challenge) => {
+          const isCompleted = completedChallenges.has(challenge.id);
+          const card = document.createElement("button");
+          card.className = `card p-4 text-left w-full hover:border-[var(--accent-cyan)] transition-colors ${isCompleted ? "opacity-60" : ""}`;
+
+          const difficultyColors = {
+            beginner: "var(--accent-green)",
+            intermediate: "var(--accent-amber)",
+            advanced: "var(--accent-red)",
+          };
+
+          card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-sm" style="color: var(--fg-primary);">${challenge.title} ${isCompleted ? "(Completed)" : ""}</h3>
+              <p class="text-xs mt-1" style="color: var(--fg-muted);">${challenge.instruction.slice(0, 60)}...</p>
+            </div>
+            <div class="flex flex-col items-end gap-1">
+              <span class="text-xs px-2 py-0.5 rounded" style="background: ${difficultyColors[challenge.difficulty]}20; color: ${difficultyColors[challenge.difficulty]};">${challenge.difficulty}</span>
+              <span class="font-mono text-xs" style="color: var(--accent-amber);">+${challenge.points} pts</span>
+            </div>
+          </div>
+        `;
+
+          if (!isCompleted) {
+            card.addEventListener("click", () => startChallenge(challenge));
+          } else {
+            card.style.cursor = "default";
+          }
+          container.appendChild(card);
+        });
+      }
+
+      function startChallenge(challenge) {
+        activeChallenge = challenge;
+        renderActiveChallenge();
+        switchTab("converter"); // Navigate to converter to solve
+      }
+
+      function renderActiveChallenge() {
+        const container = document.getElementById("challenge-content");
+        if (!container || !activeChallenge) return;
+
+        container.innerHTML = `
+        <div class="text-left">
+          <h3 class="font-semibold mb-2" style="color: var(--fg-primary);">${activeChallenge.title}</h3>
+          <p class="text-sm mb-4" style="color: var(--fg-secondary);">${activeChallenge.instruction}</p>
+          <div class="mb-4 p-3 rounded-lg" style="background: var(--bg-secondary);">
+            <div class="text-xs mb-2" style="color: var(--fg-muted);">Current Value:</div>
+            <div class="font-mono text-2xl text-center" style="color: var(--accent-cyan);" id="challenge-current-value">0</div>
+          </div>
+          <div class="mb-4">
+            <div class="text-xs mb-2" style="color: var(--fg-muted);">Hints (click to reveal):</div>
+            <div class="space-y-1" id="challenge-hints">
+              ${activeChallenge.hints.map((hint, i) => `<button class="hint-btn w-full text-left p-2 rounded text-xs transition-colors" style="background: var(--bg-secondary); color: var(--fg-muted);" data-hint="${i}">Hint ${i + 1} (click to reveal)</button>`).join("")}
+            </div>
+          </div>
+          <button class="btn-primary w-full" onclick="checkChallengeAnswer()">Check Answer</button>
+          <div id="challenge-result" class="mt-4"></div>
+        </div>
+      `;
+
+        container.querySelectorAll(".hint-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            btn.textContent = activeChallenge.hints[btn.dataset.hint];
+            btn.style.color = "var(--fg-primary)";
+            btn.disabled = true;
+          });
+        });
+        updateChallengeCurrentValue();
+      }
+
+      function updateChallengeCurrentValue() {
+        const el = document.getElementById("challenge-current-value");
+        if (el) el.textContent = bitsToDenary(currentBits);
+      }
+
+      function checkChallengeAnswer() {
+        if (!activeChallenge) return;
+        let success = false;
+        let message = "";
+
+        if (activeChallenge.targetDenary !== undefined) {
+          const current = bitsToDenary(currentBits);
+          success = current === activeChallenge.targetDenary;
+          message = success
+            ? `Correct! ${activeChallenge.targetDenary} in binary is ${currentBits.join("")}`
+            : `Not quite. You have ${current}, need ${activeChallenge.targetDenary}`;
+        } else if (activeChallenge.validateFunc === "letterCheck") {
+          const current = bitsToDenary(currentBits);
+          success =
+            (current >= 65 && current <= 90) ||
+            (current >= 97 && current <= 122);
+          message = success
+            ? `Great! You made the letter '${String.fromCharCode(current)}'`
+            : "Toggle bits to make a letter (A-Z or a-z)";
+        }
+
+        const resultEl = document.getElementById("challenge-result");
+        if (success) {
+          resultEl.innerHTML = `<div class="p-3 rounded-lg success-animation" style="background: rgba(52, 211, 153, 0.2); border: 1px solid var(--accent-green);"><div class="flex items-center gap-2"><svg class="w-5 h-5" style="color: var(--accent-green);" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span class="text-sm" style="color: var(--accent-green);">+${activeChallenge.points} points!</span></div><p class="text-sm mt-2" style="color: var(--fg-secondary);">${message}</p></div>`;
+          if (!completedChallenges.has(activeChallenge.id)) {
+            totalScore += activeChallenge.points;
+            completedChallenges.add(activeChallenge.id);
+            saveProgress();
+            renderChallengeList(); // Update list UI
+          }
+        } else {
+          resultEl.innerHTML = `<div class="p-3 rounded-lg" style="background: rgba(239, 68, 68, 0.2); border: 1px solid var(--accent-red);"><p class="text-sm" style="color: var(--fg-secondary);">${message}</p></div>`;
+        }
+      }
+
+      function checkChallengeCompletion() {
+        if (activeChallenge) updateChallengeCurrentValue();
+      }
+
+      // ==================== UTILITIES ====================
+      function showLearnModal() {
+        document.getElementById("learn-modal").classList.remove("hidden");
+        document.getElementById("learn-modal").classList.add("flex");
+      }
+      function closeLearnModal() {
+        document.getElementById("learn-modal").classList.add("hidden");
+        document.getElementById("learn-modal").classList.remove("flex");
+      }
+
+      function copyToClipboard() {
+        navigator.clipboard
+          .writeText(currentBits.join(""))
+          .then(() => showToast("Binary copied to clipboard!"));
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        const msgEl = document.getElementById("toast-message");
+        msgEl.textContent = message;
+        toast.style.transform = "translateY(0)";
+        toast.style.opacity = "1";
+        setTimeout(() => {
+          toast.style.transform = "translateY(100%)";
+          toast.style.opacity = "0";
+        }, 2000);
+      }
+    </script>
+  </body>
+</html>
